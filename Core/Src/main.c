@@ -33,7 +33,16 @@
 
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
+#include "stm32746g_discovery_ts.h"
+#include "stm32746g_discovery.h"
+#include "stm32746g_discovery_lcd.h"
+#include "stm32746g_discovery_sdram.h"
+#include "lcd_log.h"
+#include "tim.h"
 
+#include "CapteurHTS221.h"
+#include "CapteurLPS22HH.h"
+#include "Girouette.h"
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
