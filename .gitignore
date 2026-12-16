@@ -1,0 +1,20 @@
+# Compilation
+Debug/
+Release/
+*.o
+*.d
+*.elf
+*.map
+*.list
+*.hex
+*.bin
+*.su
+*.cyclo
+
+# Workspace
+.metadata/
+
+# Fichiers temporaires
+*.tmp
+*.bak
+*~
