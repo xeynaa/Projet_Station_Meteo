@@ -43,6 +43,7 @@
 #include "CapteurHTS221.h"
 #include "CapteurLPS22HH.h"
 #include "Girouette.h"
+#include "TestCapteurs.h"
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -63,7 +64,12 @@
 /* Private variables ---------------------------------------------------------*/
 
 /* USER CODE BEGIN PV */
+volatile uint8_t flag_timer5=0;
+volatile uint8_t flag_timer2=0;
+volatile uint8_t flag_timer7=0;
+volatile uint8_t flag_timer6=0;
 
+float vent,temp,hum,pres,gir,pluie;
 /* USER CODE END PV */
 
 /* Private function prototypes -----------------------------------------------*/
@@ -114,7 +120,6 @@ int main(void)
   MX_I2C3_Init();
   MX_LTDC_Init();
   MX_SDMMC1_SD_Init();
-  MX_TIM1_Init();
   MX_TIM2_Init();
   MX_TIM5_Init();
   MX_TIM6_Init();
@@ -123,14 +128,29 @@ int main(void)
   MX_RTC_Init();
   MX_TIM8_Init();
   MX_FATFS_Init();
+  MX_TIM3_Init();
   /* USER CODE BEGIN 2 */
-
+  Test_Init();
+  /*
+  HAL_TIM_Base_Init(&htim3);
+  HAL_TIM_Base_Init(&htim2);
+  HAL_TIM_Base_Init(&htim5);
+  HAL_TIM_Base_Init(&htim6);
+  HAL_TIM_Base_Init(&htim7);
+  HAL_TIM_Base_Init(&htim8);
+  HAL_TIM_Base_Start_IT(&htim2);
+  HAL_TIM_Base_Start_IT(&htim5);
+  HAL_TIM_Base_Start_IT(&htim6);
+  HAL_TIM_Base_Start_IT(&htim7);
+  HAL_TIM_Base_Start(&htim3);
+  HAL_TIM_Base_Start(&htim8);   */
   /* USER CODE END 2 */
 
   /* Infinite loop */
   /* USER CODE BEGIN WHILE */
   while (1)
   {
+	  Test_Affichage();
     /* USER CODE END WHILE */
 
     /* USER CODE BEGIN 3 */
@@ -165,8 +185,8 @@ void SystemClock_Config(void)
   RCC_OscInitStruct.LSEState = RCC_LSE_ON;
   RCC_OscInitStruct.PLL.PLLState = RCC_PLL_ON;
   RCC_OscInitStruct.PLL.PLLSource = RCC_PLLSOURCE_HSE;
-  RCC_OscInitStruct.PLL.PLLM = 12;
-  RCC_OscInitStruct.PLL.PLLN = 192;
+  RCC_OscInitStruct.PLL.PLLM = 25;
+  RCC_OscInitStruct.PLL.PLLN = 400;
   RCC_OscInitStruct.PLL.PLLP = RCC_PLLP_DIV2;
   RCC_OscInitStruct.PLL.PLLQ = 8;
   if (HAL_RCC_OscConfig(&RCC_OscInitStruct) != HAL_OK)
