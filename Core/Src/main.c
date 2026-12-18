@@ -44,6 +44,13 @@
 #include "CapteurLPS22HH.h"
 #include "Girouette.h"
 #include "TestCapteurs.h"
+#include "Affichage.h"
+#include "Anemometre.h"
+#include "CarteSD.h"
+#include "Donnees.h"
+#include "HorlogeRTC.h"
+#include "Clavier.h"
+#include "Pluviometre.h"
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -68,8 +75,15 @@ volatile uint8_t flag_timer5=0;
 volatile uint8_t flag_timer2=0;
 volatile uint8_t flag_timer7=0;
 volatile uint8_t flag_timer6=0;
-
+uint8_t refresh=0;
+uint8_t changement=0;
 float vent,temp,hum,pres,gir,pluie;
+EtatIHM_t IHM;
+DateHeure_t reglage;
+MesureCourbe_t Courbes;
+Mesures_t donnees;
+Mesures_t affichage;   // dernières valeurs valides, jamais remises à -999 par WriteSD
+
 /* USER CODE END PV */
 
 /* Private function prototypes -----------------------------------------------*/
@@ -91,7 +105,16 @@ int main(void)
 {
 
   /* USER CODE BEGIN 1 */
-
+	reglage.annee = 2026;
+	reglage.heure = 12;
+	reglage.minute = 30;
+	reglage.mois = 6;
+	reglage.jour = 15;
+	IHM.page = 0;
+	IHM.reglage = reglage;
+	IHM.mesure_courbe = Courbes;
+	Mesures_RAZ(&affichage);
+	Mesures_RAZ(&donnees);
   /* USER CODE END 1 */
 
   /* MCU Configuration--------------------------------------------------------*/
@@ -130,27 +153,66 @@ int main(void)
   MX_FATFS_Init();
   MX_TIM3_Init();
   /* USER CODE BEGIN 2 */
-  Test_Init();
-  /*
-  HAL_TIM_Base_Init(&htim3);
-  HAL_TIM_Base_Init(&htim2);
-  HAL_TIM_Base_Init(&htim5);
+
+  HAL_I2C_Init(&hi2c1);
+  Mesures_RAZ(&donnees);
+  InitAffichage();
+  InitClavier(&IHM);
   HAL_TIM_Base_Init(&htim6);
-  HAL_TIM_Base_Init(&htim7);
-  HAL_TIM_Base_Init(&htim8);
-  HAL_TIM_Base_Start_IT(&htim2);
-  HAL_TIM_Base_Start_IT(&htim5);
   HAL_TIM_Base_Start_IT(&htim6);
-  HAL_TIM_Base_Start_IT(&htim7);
-  HAL_TIM_Base_Start(&htim3);
-  HAL_TIM_Base_Start(&htim8);   */
+  reglage.annee = 2026;
+  reglage.heure = 12;
+  reglage.minute = 30;
+  reglage.mois = 6;
+  reglage.jour = 15;
+  IHM.reglage = reglage;
+  HTS221_Init();
+  LPS22HH_Init();
+
+
+
   /* USER CODE END 2 */
 
   /* Infinite loop */
   /* USER CODE BEGIN WHILE */
   while (1)
   {
-	  Test_Affichage();
+
+
+	  if(flag_timer5){
+		  flag_timer5=0;
+		  affichage.vent = donnees.vent = ReadAnemometre();
+		  affichage.dir = donnees.dir = ReadGirouette();
+		  refresh=1;
+	  }
+	  else if(flag_timer2){
+		  flag_timer2=0;
+		  affichage.pluie = donnees.pluie = ReadPluviometre();
+		  refresh=1;
+	  }
+	  else if(flag_timer7){
+		  flag_timer7=0;
+		  affichage.hum = donnees.hum=HTS221_HumidityRead();
+		  affichage.pres = donnees.pres=LPS22HH_PressureRead();
+		  affichage.temp = donnees.temp=LPS22HH_TemperatureRead();
+		  refresh=1;
+	  }
+	  else if(flag_timer6){
+		  Clavier(&IHM);
+	  }
+	  else{
+		  HAL_SuspendTick();
+		  HAL_PWR_EnterSLEEPMode(PWR_MAINREGULATOR_ON,PWR_SLEEPENTRY_WFI);
+		  HAL_ResumeTick();
+	  }
+	  if (refresh==1){
+		  refresh=0;
+		  WriteSD(&donnees);
+		  IHM.changement = 1;
+	  }
+	  if(IHM.changement==1){
+		  Ecran(&IHM, &affichage);
+	  }
     /* USER CODE END WHILE */
 
     /* USER CODE BEGIN 3 */
@@ -217,6 +279,7 @@ void SystemClock_Config(void)
 }
 
 /* USER CODE BEGIN 4 */
+
 
 /* USER CODE END 4 */
 
