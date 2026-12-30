@@ -21,6 +21,4 @@ uint8_t WriteSD(Mesures_t *buffer);
    carte (sd_ok passe alors a 0). */
 uint8_t ReadSD(Serie_t series[NB_MES]);
 
-void LireCsvDemo(Serie_t series[NB_MES]);
-
 #endif

@@ -8,10 +8,6 @@
 #include <string.h>
 #include <math.h>
 
-#include "CarteSD.h"
-
-
-#define MODE_DEMO_CSV 0
 
 
 /* ------------------------------------------------------------------ */
@@ -308,10 +304,7 @@ static void Page2_Courbe(MesureCourbe_t sel)
   Rect_Plein(0, 44, 480, 228, COL_FOND);
 
   /* titre */
-  //sprintf(txt, "%s (%s) - 2 dernieres heures", nom_mesure[sel], unite_mesure[sel]);
-  snprintf(txt, sizeof(txt), "%s (%s) - %s",
-           nom_mesure[sel], unite_mesure[sel],
-           MODE_DEMO_CSV ? "DEMO CSV" : "2 dernieres heures");
+  sprintf(txt, "%s (%s) - 2 dernieres heures", nom_mesure[sel], unite_mesure[sel]);
 
   Texte(PLOT_X, 46, txt, &Font16, col_mesure[sel], COL_FOND);
 
@@ -334,7 +327,7 @@ static void Page2_Courbe(MesureCourbe_t sel)
           (uint16_t)(PLOT_Y + PLOT_H + 6), a, &Font12, COL_TEXTE2, COL_FOND);
   }
 
-  if (!MODE_DEMO_CSV && !sd_ok) {
+  if (!sd_ok) {
 	  Texte_Centre(PLOT_X, PLOT_Y + PLOT_H / 2 - 10, PLOT_W, "Carte SD absente",
                  &Font20, COL_TEXTE, COL_CARTE);
     return;
@@ -425,13 +418,7 @@ void RefreshAffichage(uint8_t page, MesureCourbe_t mesure_courbe,
 
     case PAGE_COURBES:
       if (change) {
-        //ReadSD(series);          /* lecture de la carte a l'entree sur la page */
-    	  if (MODE_DEMO_CSV) {
-    	    LireCsvDemo(series);
-    	  } else {
-    	    ReadSD(series);
-    	  }
-
+        ReadSD(series);          /* lecture de la carte a l'entree sur la page */
         BSP_LCD_Clear(COL_FOND);
       }
       Page2_Boutons(mesure_courbe);
