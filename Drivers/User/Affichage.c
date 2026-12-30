@@ -8,6 +8,12 @@
 #include <string.h>
 #include <math.h>
 
+#include "CarteSD.h"
+
+
+#define MODE_DEMO_CSV 0
+
+
 /* ------------------------------------------------------------------ */
 /*  Couleurs (ARGB8888)                                                */
 /* ------------------------------------------------------------------ */
@@ -50,15 +56,34 @@ static const uint16_t p0_x[5] = {10, 100, 190, 300, 390};
 static const uint16_t p0_w[5] = {80,  80, 100,  80,  80};
 static const char *p0_label[5] = {"JOUR", "MOIS", "ANNEE", "HEURE", "MIN"};
 
-/* Page 1 */
-#define P1_BTN_X    360
-#define P1_BTN_Y      4
-#define P1_BTN_W    116
-#define P1_BTN_H     36
-#define P1_CARTE_W  150
-#define P1_CARTE_H  105
-static const uint16_t p1_x[3] = {10, 165, 320};
-static const uint16_t p1_y[2] = {48, 160};
+/* Page 1 : mesures actuelles */
+#define P1_BTN_X     126
+#define P1_BTN_Y     225
+#define P1_BTN_W     228
+#define P1_BTN_H      37
+
+#define P1_CARTE_W   148
+#define P1_CARTE_H    75
+
+#define P1_FOND      0xFFEAF1F5U
+#define P1_BANDEAU   0xFF17445BU
+#define P1_BLANC     0xFFFFFFFFU
+#define P1_TEXTE     0xFF173344U
+
+static const uint16_t p1_x[3] = {10, 166, 322};
+static const uint16_t p1_y[2] = {58, 139};
+
+static const char *const p1_titres[6] = {
+  "Temperature", "Humidite", "Pression",
+  "Vitesse vent", "Direction vent", "Pluie"
+};
+
+static const char *const p1_unites[6] = {
+  "C", "%", "hPa", "km/h", "degres", "mm"
+};
+
+static const uint8_t p1_decimales[6] = {1, 1, 1, 1, 1, 2};
+
 /* cartes dans l'ordre de MesureCourbe_t : 0 temp, 1 hum, 2 pres (ligne 1) ;
    3 vent, 4 pluie (ligne 2) ; 5 = rose des vents */
 
@@ -148,35 +173,41 @@ static void Formater(char *out, float v, uint8_t dec)
 /* ------------------------------------------------------------------ */
 static void Page0_Fond(void)
 {
-  uint8_t i;
+  BSP_LCD_Clear(P1_FOND);
 
-  BSP_LCD_Clear(COL_FOND);
-  Texte_Centre(0, 8, 480, "MISE A L'HEURE", &Font24, COL_TEXTE, COL_FOND);
-  for (i = 0; i < 5; i++) {
-    Texte_Centre(p0_x[i], P0_Y_LABEL, p0_w[i], p0_label[i], &Font16, COL_TEXTE2, COL_FOND);
-    Bouton(p0_x[i], P0_Y_PLUS,  p0_w[i], P0_H, "+", &Font24, COL_BOUTON, COL_TEXTE);
-    Bouton(p0_x[i], P0_Y_MOINS, p0_w[i], P0_H, "-", &Font24, COL_BOUTON, COL_TEXTE);
+  Rect_Plein(0, 0, 480, 38, P1_BANDEAU);
+  Texte_Centre(0, 7, 480, "MISE A L'HEURE",
+               &Font20, P1_BLANC, P1_BANDEAU);
+
+  for (uint8_t i = 0; i < 5; i++) {
+    Texte_Centre(p0_x[i], P0_Y_LABEL, p0_w[i], p0_label[i],
+                 &Font16, P1_TEXTE, P1_FOND);
+
+    Bouton(p0_x[i], P0_Y_PLUS, p0_w[i], P0_H,
+           "+", &Font24, P1_BLANC, P1_TEXTE);
+    Bouton(p0_x[i], P0_Y_MOINS, p0_w[i], P0_H,
+           "-", &Font24, P1_BLANC, P1_TEXTE);
   }
-  Bouton(P0_VAL_X, P0_VAL_Y, P0_VAL_W, P0_VAL_H, "VALIDER", &Font24, COL_VALIDER, COL_TEXTE);
+
+  Bouton(P0_VAL_X, P0_VAL_Y, P0_VAL_W, P0_VAL_H,
+         "VALIDER", &Font20, P1_BANDEAU, P1_BLANC);
 }
 
 static void Page0_Valeurs(const DateHeure_t *r)
 {
-  char s[8];
-  uint8_t i;
-  unsigned v[5];
+  char texte[8];
+  const unsigned valeurs[5] = {
+    r->jour, r->mois, r->annee, r->heure, r->minute
+  };
 
-  v[0] = r->jour;  v[1] = r->mois;  v[2] = r->annee;  v[3] = r->heure;  v[4] = r->minute;
-  for (i = 0; i < 5; i++) {
-    if (i == 2) {
-      sprintf(s, "%04u", v[i]);
-    } else {
-      sprintf(s, "%02u", v[i]);
-    }
-    Rect_Plein(p0_x[i], P0_Y_VAL, p0_w[i], P0_H, COL_CARTE);
+  for (uint8_t i = 0; i < 5; i++) {
+    snprintf(texte, sizeof(texte), i == 2 ? "%04u" : "%02u", valeurs[i]);
+
+    Rect_Plein(p0_x[i], P0_Y_VAL, p0_w[i], P0_H, P1_BLANC);
     Cadre(p0_x[i], P0_Y_VAL, p0_w[i], P0_H);
-    Texte_Centre(p0_x[i], (uint16_t)(P0_Y_VAL + (P0_H - Font24.Height) / 2), p0_w[i],
-                 s, &Font24, COL_TEXTE, COL_CARTE);
+
+    Texte_Centre(p0_x[i], P0_Y_VAL + (P0_H - Font24.Height) / 2,
+                 p0_w[i], texte, &Font24, P1_TEXTE, P1_BLANC);
   }
 }
 
@@ -189,80 +220,56 @@ static void Carte_Position(uint8_t k, uint16_t *x, uint16_t *y)
   *y = p1_y[k / 3];
 }
 
+
 static void Page1_Fond(void)
 {
-  uint8_t k;
   uint16_t x, y;
 
-  BSP_LCD_Clear(COL_FOND);
-  Bouton(P1_BTN_X, P1_BTN_Y, P1_BTN_W, P1_BTN_H, "COURBES", &Font16, COL_BOUTON, COL_TEXTE);
+  BSP_LCD_Clear(P1_FOND);
+  Rect_Plein(0, 0, 480, 50, P1_BANDEAU);
+  Texte_Centre(0, 4, 480, "STATION METEO",
+               &Font20, P1_BLANC, P1_BANDEAU);
 
-  for (k = 0; k < 6; k++) {
+  for (uint8_t k = 0; k < 6; k++) {
     Carte_Position(k, &x, &y);
-    Rect_Plein(x, y, P1_CARTE_W, P1_CARTE_H, COL_CARTE);
+    Rect_Plein(x, y, P1_CARTE_W, P1_CARTE_H, P1_BLANC);
     Cadre(x, y, P1_CARTE_W, P1_CARTE_H);
-    if (k < 5) {
-      Texte((uint16_t)(x + 8), (uint16_t)(y + 6), nom_mesure[k], &Font16,
-            col_mesure[k], COL_CARTE);
-    }
+
+    Texte_Centre(x, y + 6, P1_CARTE_W, p1_titres[k],
+                 &Font16, P1_TEXTE, P1_BLANC);
+    Texte_Centre(x, y + 55, P1_CARTE_W, p1_unites[k],
+                 &Font12, P1_TEXTE, P1_BLANC);
   }
-}
 
-static void Page1_Aiguille(float dir)
-{
-  uint16_t x, y;
-  int16_t cx, cy;
-  float a, dx, dy, px, py;
-  Point pts[4];
-
-  Carte_Position(5, &x, &y);
-  BSP_LCD_DrawBitmap((uint32_t)(x + 25), (uint32_t)(y + 3), (uint8_t *)RoseVents);
-  cx = (int16_t)(x + 25 + ROSE_LARGEUR / 2);
-  cy = (int16_t)(y + 3 + ROSE_HAUTEUR / 2);
-
-  if (dir <= -998.0f) {
-    Texte_Centre((uint16_t)(cx - 20), (uint16_t)(cy - 12), 40, "--", &Font24, COL_TEXTE, COL_CARTE);
-    return;
-  }
-  a  = dir * 3.14159265f / 180.0f;
-  dx = sinf(a);
-  dy = -cosf(a);
-  px = cosf(a);
-  py = sinf(a);
-  pts[0].X = (int16_t)(cx + 36.0f * dx + 0.5f);  pts[0].Y = (int16_t)(cy + 36.0f * dy + 0.5f);
-  pts[1].X = (int16_t)(cx + 5.0f * px + 0.5f);   pts[1].Y = (int16_t)(cy + 5.0f * py + 0.5f);
-  pts[2].X = (int16_t)(cx - 14.0f * dx + 0.5f);  pts[2].Y = (int16_t)(cy - 14.0f * dy + 0.5f);
-  pts[3].X = (int16_t)(cx - 5.0f * px + 0.5f);   pts[3].Y = (int16_t)(cy - 5.0f * py + 0.5f);
-  BSP_LCD_SetTextColor(COL_AIGUILLE);
-  BSP_LCD_FillPolygon(pts, 4);
-  BSP_LCD_SetTextColor(COL_TEXTE);
-  BSP_LCD_FillCircle((uint16_t)cx, (uint16_t)cy, 4);
+  Bouton(P1_BTN_X, P1_BTN_Y, P1_BTN_W, P1_BTN_H,
+         "Voir les courbes", &Font16, P1_BANDEAU, P1_BLANC);
 }
 
 static void Page1_Valeurs(const Mesures_t *m)
 {
-  char s[32];
+  char texte[32];
   uint16_t x, y;
-  uint8_t k;
   DateHeure_t dh;
-  float val[5];
+  const float valeurs[6] = {
+    m->temp, m->hum, m->pres, m->vent, m->dir, m->pluie
+  };
 
-  /* date et heure de la RTC */
   ReadRTC(&dh);
-  sprintf(s, "%02u/%02u/%04u  %02u:%02u", dh.jour, dh.mois, dh.annee, dh.heure, dh.minute);
-  Rect_Plein(0, 0, 350, 44, COL_FOND);
-  Texte(10, 12, s, &Font20, COL_TEXTE, COL_FOND);
+  snprintf(texte, sizeof(texte), "%02u/%02u/%04u  %02u:%02u",
+           (unsigned)dh.jour, (unsigned)dh.mois, (unsigned)dh.annee,
+           (unsigned)dh.heure, (unsigned)dh.minute);
 
-  val[0] = m->temp;  val[1] = m->hum;  val[2] = m->pres;  val[3] = m->vent;  val[4] = m->pluie;
-  for (k = 0; k < 5; k++) {
+  Rect_Plein(0, 28, 480, 20, P1_BANDEAU);
+  Texte_Centre(0, 30, 480, texte, &Font12, P1_BLANC, P1_BANDEAU);
+
+  for (uint8_t k = 0; k < 6; k++) {
     Carte_Position(k, &x, &y);
-    Rect_Plein((uint16_t)(x + 2), (uint16_t)(y + 30), P1_CARTE_W - 4, P1_CARTE_H - 32, COL_CARTE);
-    Formater(s, val[k], dec_mesure[k]);
-    Texte_Centre(x, (uint16_t)(y + 44), P1_CARTE_W, s, &Font24, COL_TEXTE, COL_CARTE);
-    Texte_Centre(x, (uint16_t)(y + 78), P1_CARTE_W, unite_mesure[k],
-                 &Font16, COL_TEXTE2, COL_CARTE);
+    Rect_Plein(x + 2, y + 25, P1_CARTE_W - 4, 29, P1_BLANC);
+
+    Formater(texte, valeurs[k], p1_decimales[k]);
+    Texte_Centre(x, y + 28, P1_CARTE_W, texte,
+                 &Font24, P1_TEXTE, P1_BLANC);
   }
-  Page1_Aiguille(m->dir);
 }
 
 /* ------------------------------------------------------------------ */
@@ -270,18 +277,20 @@ static void Page1_Valeurs(const Mesures_t *m)
 /* ------------------------------------------------------------------ */
 static void Page2_Boutons(MesureCourbe_t sel)
 {
-  uint8_t i;
-  uint16_t x;
+  Rect_Plein(0, 0, 480, 44, P1_FOND);
 
-  for (i = 0; i < NB_MES; i++) {
-    x = (uint16_t)(P2_SEL_X0 + P2_SEL_DX * i);
-    if (i == (uint8_t)sel) {
-      Bouton(x, P2_SEL_Y, P2_SEL_W, P2_SEL_H, court_mesure[i], &Font16, col_mesure[i], COL_NOIR);
-    } else {
-      Bouton(x, P2_SEL_Y, P2_SEL_W, P2_SEL_H, court_mesure[i], &Font16, COL_BOUTON, COL_TEXTE);
-    }
+  for (uint8_t i = 0; i < NB_MES; i++) {
+    uint16_t x = P2_SEL_X0 + P2_SEL_DX * i;
+    uint8_t actif = (i == (uint8_t)sel);
+
+    Bouton(x, P2_SEL_Y, P2_SEL_W, P2_SEL_H, court_mesure[i],
+           &Font16,
+           actif ? P1_BANDEAU : P1_BLANC,
+           actif ? P1_BLANC : P1_TEXTE);
   }
-  Bouton(P2_RT_X, P2_SEL_Y, P2_RT_W, P2_SEL_H, "Temps reel", &Font12, COL_BOUTON, COL_TEXTE);
+
+  Bouton(P2_RT_X, P2_SEL_Y, P2_RT_W, P2_SEL_H, "Retour",
+         &Font16, P1_BANDEAU, P1_BLANC);
 }
 
 static void Page2_Courbe(MesureCourbe_t sel)
@@ -299,7 +308,11 @@ static void Page2_Courbe(MesureCourbe_t sel)
   Rect_Plein(0, 44, 480, 228, COL_FOND);
 
   /* titre */
-  sprintf(txt, "%s (%s) - 2 dernieres heures", nom_mesure[sel], unite_mesure[sel]);
+  //sprintf(txt, "%s (%s) - 2 dernieres heures", nom_mesure[sel], unite_mesure[sel]);
+  snprintf(txt, sizeof(txt), "%s (%s) - %s",
+           nom_mesure[sel], unite_mesure[sel],
+           MODE_DEMO_CSV ? "DEMO CSV" : "2 dernieres heures");
+
   Texte(PLOT_X, 46, txt, &Font16, col_mesure[sel], COL_FOND);
 
   /* zone de trace */
@@ -321,8 +334,8 @@ static void Page2_Courbe(MesureCourbe_t sel)
           (uint16_t)(PLOT_Y + PLOT_H + 6), a, &Font12, COL_TEXTE2, COL_FOND);
   }
 
-  if (!sd_ok) {
-    Texte_Centre(PLOT_X, PLOT_Y + PLOT_H / 2 - 10, PLOT_W, "Carte SD absente",
+  if (!MODE_DEMO_CSV && !sd_ok) {
+	  Texte_Centre(PLOT_X, PLOT_Y + PLOT_H / 2 - 10, PLOT_W, "Carte SD absente",
                  &Font20, COL_TEXTE, COL_CARTE);
     return;
   }
@@ -412,7 +425,13 @@ void RefreshAffichage(uint8_t page, MesureCourbe_t mesure_courbe,
 
     case PAGE_COURBES:
       if (change) {
-        ReadSD(series);          /* lecture de la carte a l'entree sur la page */
+        //ReadSD(series);          /* lecture de la carte a l'entree sur la page */
+    	  if (MODE_DEMO_CSV) {
+    	    LireCsvDemo(series);
+    	  } else {
+    	    ReadSD(series);
+    	  }
+
         BSP_LCD_Clear(COL_FOND);
       }
       Page2_Boutons(mesure_courbe);
@@ -450,7 +469,12 @@ const Zone_t *Affichage_Zones(uint8_t page, uint8_t *nb)
       break;
 
     case PAGE_TEMPS_REEL:
-      z[n].id = BTN_COURBES; z[n].x = P1_BTN_X; z[n].y = P1_BTN_Y; z[n].w = P1_BTN_W; z[n].h = P1_BTN_H; n++;
+      z[n].id = BTN_COURBES;
+      z[n].x = P1_BTN_X;
+      z[n].y = P1_BTN_Y;
+      z[n].w = P1_BTN_W;
+      z[n].h = P1_BTN_H;
+      n++;
       break;
 
     case PAGE_COURBES:

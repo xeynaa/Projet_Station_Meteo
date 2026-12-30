@@ -149,6 +149,32 @@ static void Traiter_Ligne(char *ligne, Serie_t series[NB_MES],
   }
 }
 
+
+void LireCsvDemo(Serie_t series[NB_MES])
+{
+  char lignes[][LIGNE_MAX] = {
+    "29/12/2026;14:00:00;;20.0;;;;",
+    "29/12/2026;14:10:00;;22.0;;;;",
+    "29/12/2026;14:20:00;;21.0;;;;"
+  };
+
+  DateHeure_t dh;
+  ReadRTC(&dh);
+
+  uint32_t maintenant = Secondes(
+      dh.annee, dh.mois, dh.jour, dh.heure, dh.minute, dh.seconde);
+  uint32_t debut = maintenant > FENETRE_S ? maintenant - FENETRE_S : 0;
+
+  for (uint8_t k = 0; k < NB_MES; k++) {
+    series[k].n = 0;
+  }
+
+  for (size_t i = 0; i < sizeof(lignes) / sizeof(lignes[0]); i++) {
+    Traiter_Ligne(lignes[i], series, debut, maintenant);
+  }
+}
+
+
 /* ------------------------------------------------------------------ */
 /*  WriteSD                                                            */
 /* ------------------------------------------------------------------ */
