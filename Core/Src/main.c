@@ -60,7 +60,8 @@
 
 /* Private define ------------------------------------------------------------*/
 /* USER CODE BEGIN PD */
-
+/* Periode d'ecriture sur la carte SD, en minutes (1 pour les tests, 60 en version finale) */
+#define PERIODE_ECRITURE_MIN  1
 /* USER CODE END PD */
 
 /* Private macro -------------------------------------------------------------*/
@@ -83,7 +84,7 @@ DateHeure_t reglage;
 MesureCourbe_t Courbes;
 Mesures_t donnees;
 Mesures_t affichage;   // dernières valeurs valides, jamais remises à -999 par WriteSD
-
+uint16_t derniere_ecriture_min = 0;   // minutes depuis minuit lors de la derniere ecriture SD
 /* USER CODE END PV */
 
 /* Private function prototypes -----------------------------------------------*/
@@ -168,7 +169,12 @@ int main(void)
   IHM.reglage = reglage;
   HTS221_Init();
   LPS22HH_Init();
-
+  /* Stockage SD : la premiere ecriture a lieu une periode apres le demarrage */
+  {
+	  DateHeure_t dh0;
+	  ReadRTC(&dh0);
+	  derniere_ecriture_min = (uint16_t)(dh0.heure * 60 + dh0.minute);
+  }
 
 
   /* USER CODE END 2 */
@@ -207,12 +213,28 @@ int main(void)
 	  }
 	  if (refresh==1){
 		  refresh=0;
-		  WriteSD(&donnees);
 		  IHM.changement = 1;
+	  }
+	  /* Stockage periodique : une ligne complete toutes les PERIODE_ECRITURE_MIN minutes.
+	     Principe inspire du projet SE_Project de Bil-Theo (ecriture dans la boucle principale,
+	     declenchee periodiquement, jamais en interruption) ; la periode est mesuree avec
+	     les minutes de la RTC, sans timer supplementaire. */
+	  {
+		  DateHeure_t dh;
+		  uint16_t maintenant_min;
+
+		  ReadRTC(&dh);
+		  maintenant_min = (uint16_t)(dh.heure * 60 + dh.minute);
+		  if ((uint16_t)((maintenant_min + 1440 - derniere_ecriture_min) % 1440) >= PERIODE_ECRITURE_MIN) {
+			  Mesures_t ligne = affichage;   /* copie des dernieres valeurs valides */
+			  WriteSD(&ligne);               /* WriteSD remet la copie a -999, pas affichage */
+			  derniere_ecriture_min = maintenant_min;
+		  }
 	  }
 	  if(IHM.changement==1){
 		  Ecran(&IHM, &affichage);
 	  }
+
     /* USER CODE END WHILE */
 
     /* USER CODE BEGIN 3 */

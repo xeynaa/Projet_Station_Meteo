@@ -19,10 +19,31 @@ static FIL fichier;
 /*  Outils                                                             */
 /* ------------------------------------------------------------------ */
 
+/* Taille du tampon de travail de f_mkfs (selon la version de FatFS generee) */
+#if defined(FF_MAX_SS)
+  #define TAILLE_TRAVAIL  FF_MAX_SS
+#else
+  #define TAILLE_TRAVAIL  _MAX_SS
+#endif
+
+/* Aligne sur 32 octets : le SDMMC avec DMA l'exige sur le STM32F7 */
+static uint8_t travail[TAILLE_TRAVAIL] __attribute__((aligned(32)));
+
 static uint8_t SD_Monter(void)
 {
   /* opt = 1 : monte tout de suite, pour savoir si la carte est la */
-  return (f_mount(&SDFatFS, (TCHAR const *)SDPath, 1) == FR_OK) ? 1 : 0;
+  FRESULT r = f_mount(&SDFatFS, (TCHAR const *)SDPath, 1);
+
+  /* Carte sans systeme de fichiers : on formate UNE seule fois, puis on remonte.
+     Si la carte est deja formatee, on n'y touche pas (contrairement a un f_mkfs
+     appele a chaque sauvegarde, qui effacerait toutes les donnees). */
+  if (r == FR_NO_FILESYSTEM) {
+    r = f_mkfs((TCHAR const *)SDPath, FM_ANY, 0, travail, sizeof(travail));
+    if (r == FR_OK) {
+      r = f_mount(&SDFatFS, (TCHAR const *)SDPath, 1);
+    }
+  }
+  return (r == FR_OK) ? 1 : 0;
 }
 
 /* Ajoute v avec "dec" decimales en p (rien si v est absente). Retourne la fin. */
